@@ -127,6 +127,29 @@ h2 {
   display: none;
 }
 
+.language-switch {
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid #c9d0c7;
+  border-radius: 6px;
+  display: inline-flex;
+  gap: 0.2rem;
+  min-height: 2.35rem;
+  padding: 0.2rem;
+}
+
+.language-switch button {
+  border-color: transparent;
+  font-size: 0.78rem;
+  min-height: 1.85rem;
+  padding: 0.25rem 0.48rem;
+}
+
+.language-switch button.active {
+  background: #2f6d3c;
+  color: #ffffff;
+}
+
 .primary {
   background: #2f6d3c;
   border-color: #2f6d3c;

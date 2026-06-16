@@ -33,6 +33,7 @@ const defaultSettings: Settings = {
 
 const settingsKey = "adp-vacation-calculator-settings";
 const dataKey = "adp-vacation-calculator-statements";
+const languageKey = "adp-vacation-calculator-language";
 
 const editableFields: Array<keyof PayrollFields> = [
   "paymentDate",
@@ -46,19 +47,257 @@ const editableFields: Array<keyof PayrollFields> = [
 ];
 
 type AppTab = "overview" | "reconciliation" | "statements" | "settings";
+type Language = "ru" | "en";
+
+const translations = {
+  ru: {
+    eyebrow: "Помощник для расчетных листков ADP FroggaBio",
+    title: "Калькулятор отпускных дней",
+    uploadPdf: "Загрузить PDF",
+    exportCsv: "Экспорт CSV",
+    exportJson: "Экспорт JSON",
+    importJson: "Импорт JSON",
+    privacy: "Ваши PDF обрабатываются локально в браузере. Файлы никуда не загружаются и не отправляются на сервер.",
+    parsing: "Локально читаю текст из PDF...",
+    readPdfError: "Не удалось прочитать один или несколько PDF.",
+    importJsonError: "Не удалось импортировать JSON.",
+    invalidJson: "JSON должен содержать настройки (settings) и расчетные листки (statements).",
+    tabs: {
+      overview: "Обзор",
+      reconciliation: "Сверка",
+      statements: "Листки",
+      settings: "Настройки",
+    },
+    overview: {
+      available: "Доступно сегодня",
+      availableHelp: "15 дней/год минус использовано YTD",
+      usedYtd: "Использовано YTD",
+      usedYtdHelp: "По последнему VAC PAY YTD",
+      payrollBalance: "Payroll balance",
+      payrollBalanceHelp: "YTD VAC ACCR в днях",
+      accrualDifference: "Разница начисления",
+      uploadedHelp: "По загруженным листкам",
+      latestStatement: "Последний листок",
+      uploadToBegin: "Загрузите PDF, чтобы начать",
+      vacationYear: "Период отпуска",
+      contractualAccrued: "Начислено по договоренности",
+      reconciliation: "Сверка",
+      fullTable: "Полная таблица во вкладке “Сверка”",
+    },
+    reconciliation: {
+      title: "Сверка начислений",
+      intro: "Сравнение фактического начисления ADP с подтвержденными 15 днями отпуска в год.",
+      disclaimer: "Итоги основаны только на загруженных листках. Для полной картины загрузите все paystub за отпускной год. Это вспомогательный расчет, не payroll/legal advice.",
+      analyzed: "Листков проанализировано",
+      uploadedOnly: "Только загруженные PDF",
+      oldSetup: "Старая схема 10 дней",
+      matches15: "совпали со схемой 15 дней",
+      payrollExpected: "Payroll / ожидалось",
+      expected: "Ожидалось",
+      difference: "Разница",
+      empty: "Загрузите расчетные листки, чтобы сравнить начисление payroll с подтвержденной схемой 15 дней.",
+      filename: "Файл",
+      paymentDate: "Дата выплаты",
+      payEndDate: "Конец периода",
+      hourlyRate: "Ставка",
+      payrollAccrued: "Начислено payroll",
+      expected15: "Ожидалось при 15 д/год",
+      differenceDays: "Разница дней",
+      differenceHours: "Разница часов",
+      differenceDollars: "Разница $",
+      detectedSetup: "Режим",
+      note: "Заметка",
+    },
+    statements: {
+      title: "Расчетные листки",
+      intro: "Распознанные значения можно редактировать. Изменения сразу пересчитывают сводку.",
+      reparseAll: "Перераспознать все",
+      clear: "Очистить",
+      empty: "Загрузите один или несколько расчетных PDF из ADP, чтобы распознать даты, оплату REGULAR, VAC PAY, CUR VAC ACCR и YTD VAC ACCR.",
+      hourlyRate: "Почасовая ставка",
+      usedCurrent: "Использовано сейчас",
+      usedYtd: "Использовано YTD",
+      payrollBalance: "Баланс payroll",
+      statusNotes: "Статус / заметки",
+      parsed: "Распознано",
+      reparse: "Перераспознать",
+      remove: "Удалить",
+    },
+    settings: {
+      title: "Настройки",
+      intro: "Сохраняются в этом браузере через localStorage.",
+      employmentStartDate: "Дата начала работы",
+      annualEntitlementDays: "Годовое право на отпуск, дней",
+      hoursPerDay: "Часов в рабочем дне",
+      biweeklyHours: "Часов за две недели",
+      payPeriodsPerYear: "Pay periods в году",
+      reconciliationMode: "Режим сверки",
+      perPayPeriod: "За pay period",
+      calendarProrated: "По календарю",
+    },
+    fields: {
+      paymentDate: "Дата выплаты",
+      payEndDate: "Дата окончания периода",
+      regularCurrentHours: "Часы REGULAR",
+      regularCurrentAmount: "Сумма REGULAR",
+      vacPayCurrentAmount: "Текущий VAC PAY",
+      vacPayYtdAmount: "VAC PAY YTD",
+      curVacAccr: "CUR VAC ACCR",
+      ytdVacAccr: "YTD VAC ACCR",
+    },
+    statuses: {
+      ok: "Готово",
+      warning: "Проверьте",
+      error: "Ошибка",
+    },
+    setup: {
+      matches_15_day_setup: "Совпадает с 15 днями",
+      matches_old_10_day_setup: "Похоже на старые 10 дней",
+      unknown_or_needs_review: "Нужно проверить",
+    },
+    setupNotes: {
+      matches_15_day_setup: "Листок совпадает с подтвержденной схемой на 15 дней.",
+      matches_old_10_day_setup: "Похоже, листок использует прежнюю настройку на 10 дней.",
+      unknown_or_needs_review: "Листок не совпадает явно ни с 15-дневной, ни со старой 10-дневной схемой.",
+    },
+    softAccrualNote: "Начисление отпуска в этом расчетном листке похоже на прежнюю схему с 10 днями. Ваше подтвержденное право на отпуск — 15 дней в год, поэтому будущие листки могут отличаться.",
+    language: "Язык",
+  },
+  en: {
+    eyebrow: "FroggaBio ADP paystub helper",
+    title: "Vacation Days Calculator",
+    uploadPdf: "Upload PDF",
+    exportCsv: "Export CSV",
+    exportJson: "Export JSON",
+    importJson: "Import JSON",
+    privacy: "Your PDFs are processed locally in your browser. No files are uploaded or sent to a server.",
+    parsing: "Reading PDF text locally...",
+    readPdfError: "Could not read one or more PDFs.",
+    importJsonError: "Could not import JSON.",
+    invalidJson: "JSON must include settings and statements.",
+    tabs: {
+      overview: "Overview",
+      reconciliation: "Reconciliation",
+      statements: "Paystubs",
+      settings: "Settings",
+    },
+    overview: {
+      available: "Available today",
+      availableHelp: "15 days/year minus used YTD",
+      usedYtd: "Used YTD",
+      usedYtdHelp: "From latest VAC PAY YTD",
+      payrollBalance: "Payroll balance",
+      payrollBalanceHelp: "YTD VAC ACCR in days",
+      accrualDifference: "Accrual difference",
+      uploadedHelp: "Based on uploaded paystubs",
+      latestStatement: "Latest paystub",
+      uploadToBegin: "Upload a PDF to begin",
+      vacationYear: "Vacation year",
+      contractualAccrued: "Contractual accrued",
+      reconciliation: "Reconciliation",
+      fullTable: "Full table in the Reconciliation tab",
+    },
+    reconciliation: {
+      title: "Accrual Reconciliation",
+      intro: "Compare ADP payroll accrual with the confirmed 15 vacation days per year.",
+      disclaimer: "Totals are based only on uploaded paystubs. Upload all paystubs for the vacation year for a complete picture. This is a calculation aid, not payroll or legal advice.",
+      analyzed: "Paystubs analyzed",
+      uploadedOnly: "Uploaded PDFs only",
+      oldSetup: "Old 10-day setup",
+      matches15: "matched the 15-day setup",
+      payrollExpected: "Payroll / expected",
+      expected: "Expected",
+      difference: "Difference",
+      empty: "Upload paystubs to compare payroll accrual against the confirmed 15-day setup.",
+      filename: "File",
+      paymentDate: "Payment date",
+      payEndDate: "Pay end date",
+      hourlyRate: "Rate",
+      payrollAccrued: "Payroll accrued",
+      expected15: "Expected at 15 days/year",
+      differenceDays: "Difference days",
+      differenceHours: "Difference hours",
+      differenceDollars: "Difference $",
+      detectedSetup: "Setup",
+      note: "Note",
+    },
+    statements: {
+      title: "Paystubs",
+      intro: "Parsed values are editable. Changes recalculate the summary immediately.",
+      reparseAll: "Reparse all",
+      clear: "Clear",
+      empty: "Upload one or more ADP payroll PDFs to parse dates, REGULAR pay, VAC PAY, CUR VAC ACCR, and YTD VAC ACCR.",
+      hourlyRate: "Hourly rate",
+      usedCurrent: "Used current",
+      usedYtd: "Used YTD",
+      payrollBalance: "Payroll balance",
+      statusNotes: "Status / notes",
+      parsed: "Parsed",
+      reparse: "Reparse",
+      remove: "Remove",
+    },
+    settings: {
+      title: "Settings",
+      intro: "Saved in this browser with localStorage.",
+      employmentStartDate: "Employment start date",
+      annualEntitlementDays: "Annual vacation entitlement, days",
+      hoursPerDay: "Hours per workday",
+      biweeklyHours: "Biweekly hours",
+      payPeriodsPerYear: "Pay periods per year",
+      reconciliationMode: "Reconciliation mode",
+      perPayPeriod: "Per pay period",
+      calendarProrated: "Calendar prorated",
+    },
+    fields: {
+      paymentDate: "Payment date",
+      payEndDate: "Pay end date",
+      regularCurrentHours: "REGULAR hours",
+      regularCurrentAmount: "REGULAR amount",
+      vacPayCurrentAmount: "Current VAC PAY",
+      vacPayYtdAmount: "VAC PAY YTD",
+      curVacAccr: "CUR VAC ACCR",
+      ytdVacAccr: "YTD VAC ACCR",
+    },
+    statuses: {
+      ok: "OK",
+      warning: "Review",
+      error: "Error",
+    },
+    setup: {
+      matches_15_day_setup: "Matches 15 days",
+      matches_old_10_day_setup: "Likely old 10 days",
+      unknown_or_needs_review: "Needs review",
+    },
+    setupNotes: {
+      matches_15_day_setup: "This paystub matches the confirmed 15-day setup.",
+      matches_old_10_day_setup: "This paystub appears to use the previous 10-day setup.",
+      unknown_or_needs_review: "This paystub does not clearly match either the 15-day or old 10-day setup.",
+    },
+    softAccrualNote: "This paystub's vacation accrual appears closer to the previous 10-day setup. Your confirmed vacation entitlement is 15 days/year, so future paystubs may differ.",
+    language: "Language",
+  },
+} as const;
 
 function App() {
   const [settings, setSettings] = useState<Settings>(() => loadSettings());
   const [statements, setStatements] = useState<PayrollStatement[]>(() => loadStatements());
+  const [language, setLanguage] = useState<Language>(() => loadLanguage());
   const [isParsing, setIsParsing] = useState(false);
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<AppTab>("overview");
   const [expandedReconciliationId, setExpandedReconciliationId] = useState<string | null>(null);
   const importInputRef = useRef<HTMLInputElement | null>(null);
+  const copy = translations[language];
 
   useEffect(() => {
     localStorage.setItem(settingsKey, JSON.stringify(settings));
   }, [settings]);
+
+  useEffect(() => {
+    localStorage.setItem(languageKey, language);
+    document.documentElement.lang = language;
+    document.title = copy.title;
+  }, [language]);
 
   useEffect(() => {
     localStorage.setItem(dataKey, JSON.stringify(statements));
@@ -105,7 +344,7 @@ function App() {
       const parsed = await Promise.all(files.map(parsePdfFile));
       setStatements((current) => [...parsed, ...current]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Не удалось прочитать один или несколько PDF.");
+      setError(err instanceof Error ? err.message : copy.readPdfError);
     } finally {
       setIsParsing(false);
       event.target.value = "";
@@ -132,7 +371,7 @@ function App() {
               : Number(value);
 
         const notes = statement.notes.filter(
-          (note) => !note.toLowerCase().includes(displayLabel(field).toLowerCase()),
+          (note) => !note.toLowerCase().includes(displayLabel(field, language).toLowerCase()),
         );
 
         return {
@@ -200,13 +439,13 @@ function App() {
     try {
       const parsed = JSON.parse(await file.text()) as AppData;
       if (!parsed.settings || !Array.isArray(parsed.statements)) {
-        throw new Error("JSON должен содержать настройки (settings) и расчетные листки (statements).");
+        throw new Error(copy.invalidJson);
       }
       setSettings({ ...defaultSettings, ...parsed.settings });
       setStatements(parsed.statements);
       setError("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Не удалось импортировать JSON.");
+      setError(err instanceof Error ? err.message : copy.importJsonError);
     } finally {
       event.target.value = "";
     }
@@ -216,22 +455,38 @@ function App() {
     <main className="app-shell">
       <header className="topbar">
         <div>
-          <p className="eyebrow">Помощник для расчетных листков ADP FroggaBio</p>
-          <h1>Калькулятор отпускных дней</h1>
+          <p className="eyebrow">{copy.eyebrow}</p>
+          <h1>{copy.title}</h1>
         </div>
         <div className="actions">
+          <div className="language-switch" aria-label={copy.language}>
+            <button
+              type="button"
+              className={language === "ru" ? "active" : ""}
+              onClick={() => setLanguage("ru")}
+            >
+              RU
+            </button>
+            <button
+              type="button"
+              className={language === "en" ? "active" : ""}
+              onClick={() => setLanguage("en")}
+            >
+              EN
+            </button>
+          </div>
           <label className="button primary">
-            Загрузить PDF
+            {copy.uploadPdf}
             <input accept="application/pdf" multiple type="file" onChange={handleFiles} />
           </label>
           <button type="button" onClick={exportCsv} disabled={statements.length === 0}>
-            Экспорт CSV
+            {copy.exportCsv}
           </button>
           <button type="button" onClick={exportJson} disabled={statements.length === 0}>
-            Экспорт JSON
+            {copy.exportJson}
           </button>
           <button type="button" onClick={() => importInputRef.current?.click()}>
-            Импорт JSON
+            {copy.importJson}
           </button>
           <input
             ref={importInputRef}
@@ -244,24 +499,24 @@ function App() {
       </header>
 
       <section className="privacy-note">
-        Ваши PDF обрабатываются локально в браузере. Файлы никуда не загружаются и не отправляются на сервер.
+        {copy.privacy}
       </section>
 
       {error ? <div className="alert error">{error}</div> : null}
-      {isParsing ? <div className="alert">Локально читаю текст из PDF...</div> : null}
+      {isParsing ? <div className="alert">{copy.parsing}</div> : null}
 
-      <nav className="tabs" aria-label="Основные разделы">
+      <nav className="tabs" aria-label={language === "ru" ? "Основные разделы" : "Main sections"}>
         <TabButton activeTab={activeTab} tab="overview" onSelect={setActiveTab}>
-          Обзор
+          {copy.tabs.overview}
         </TabButton>
         <TabButton activeTab={activeTab} tab="reconciliation" onSelect={setActiveTab}>
-          Сверка
+          {copy.tabs.reconciliation}
         </TabButton>
         <TabButton activeTab={activeTab} tab="statements" onSelect={setActiveTab}>
-          Листки
+          {copy.tabs.statements}
         </TabButton>
         <TabButton activeTab={activeTab} tab="settings" onSelect={setActiveTab}>
-          Настройки
+          {copy.tabs.settings}
         </TabButton>
       </nav>
 
@@ -269,49 +524,49 @@ function App() {
         <section className="tab-panel">
           <section className="dashboard-grid overview-grid" aria-label="Сводка по отпуску">
             <MetricCard
-              label="Доступно сегодня"
+              label={copy.overview.available}
               value={formatNumber(contractual.availableDays)}
-              helper="15 дней/год минус использовано YTD"
+              helper={copy.overview.availableHelp}
             />
             <MetricCard
-              label="Использовано YTD"
+              label={copy.overview.usedYtd}
               value={formatNumber(latestDerived?.usedDaysYtd ?? null)}
-              helper="По последнему VAC PAY YTD"
+              helper={copy.overview.usedYtdHelp}
             />
             <MetricCard
-              label="Payroll balance"
+              label={copy.overview.payrollBalance}
               value={formatNumber(latestDerived?.payrollBalanceDays ?? null)}
-              helper="YTD VAC ACCR в днях"
+              helper={copy.overview.payrollBalanceHelp}
             />
             <MetricCard
-              label="Разница начисления"
+              label={copy.overview.accrualDifference}
               value={formatSignedNumber(reconciliation.summary.totalDifferenceDays)}
-              helper="По загруженным листкам"
+              helper={copy.overview.uploadedHelp}
             />
           </section>
 
           <section className="overview-summary">
             <div>
-              <p className="summary-label">Последний листок</p>
+              <p className="summary-label">{copy.overview.latestStatement}</p>
               <strong>{latest?.paymentDate || "—"}</strong>
-              <span>{latest?.filename ?? "Загрузите PDF, чтобы начать"}</span>
+              <span>{latest?.filename ?? copy.overview.uploadToBegin}</span>
             </div>
             <div>
-              <p className="summary-label">Период отпуска</p>
+              <p className="summary-label">{copy.overview.vacationYear}</p>
               <strong>
                 {contractual.vacationYearStart} — {contractual.vacationYearEnd}
               </strong>
-              <span>Начислено по договоренности: {formatNumber(contractual.accruedDays)} дней</span>
+              <span>{copy.overview.contractualAccrued}: {formatNumber(contractual.accruedDays)} {language === "ru" ? "дней" : "days"}</span>
             </div>
             <div>
-              <p className="summary-label">Сверка</p>
-              <strong>{latestReconciliationRow ? displayDetectedSetup(latestReconciliationRow.detectedSetup) : "—"}</strong>
-              <span>Полная таблица во вкладке “Сверка”</span>
+              <p className="summary-label">{copy.overview.reconciliation}</p>
+              <strong>{latestReconciliationRow ? displayDetectedSetup(latestReconciliationRow.detectedSetup, language) : "—"}</strong>
+              <span>{copy.overview.fullTable}</span>
             </div>
           </section>
 
           {latestDerived?.softAccrualNote ? (
-            <section className="alert note">{latestDerived.softAccrualNote}</section>
+            <section className="alert note">{copy.softAccrualNote}</section>
           ) : null}
         </section>
       ) : null}
@@ -320,36 +575,35 @@ function App() {
         <section className="tab-panel reconciliation-section">
         <div className="section-heading">
           <div>
-            <h2>Сверка начислений</h2>
+            <h2>{copy.reconciliation.title}</h2>
             <p>
-              Сравнение фактического начисления ADP с подтвержденными 15 днями отпуска в год.
+              {copy.reconciliation.intro}
             </p>
           </div>
         </div>
 
         <div className="alert note">
-          Итоги основаны только на загруженных листках. Для полной картины загрузите все paystub
-          за отпускной год. Это вспомогательный расчет, не payroll/legal advice.
+          {copy.reconciliation.disclaimer}
         </div>
 
-        <section className="dashboard-grid reconciliation-grid" aria-label="Сводка сверки">
+        <section className="dashboard-grid reconciliation-grid" aria-label={copy.reconciliation.title}>
           <MetricCard
-            label="Листков проанализировано"
+            label={copy.reconciliation.analyzed}
             value={String(reconciliation.summary.statementCount)}
-            helper="Только загруженные PDF"
+            helper={copy.reconciliation.uploadedOnly}
           />
           <MetricCard
-            label="Старая схема 10 дней"
+            label={copy.reconciliation.oldSetup}
             value={String(reconciliation.summary.matchesOld10DaySetupCount)}
-            helper={`${reconciliation.summary.matches15DaySetupCount} совпали со схемой 15 дней`}
+            helper={`${reconciliation.summary.matches15DaySetupCount} ${copy.reconciliation.matches15}`}
           />
           <MetricCard
-            label="Payroll / ожидалось"
+            label={copy.reconciliation.payrollExpected}
             value={formatNumber(reconciliation.summary.totalPayrollAccruedDays)}
-            helper={`Ожидалось ${formatNumber(reconciliation.summary.totalExpectedAccruedDays)} дней`}
+            helper={`${copy.reconciliation.expected} ${formatNumber(reconciliation.summary.totalExpectedAccruedDays)} ${language === "ru" ? "дней" : "days"}`}
           />
           <MetricCard
-            label="Разница"
+            label={copy.reconciliation.difference}
             value={formatSignedNumber(reconciliation.summary.totalDifferenceDays)}
             helper={`${formatSignedNumber(reconciliation.summary.totalDifferenceHours)} ч / ${formatCurrency(reconciliation.summary.totalDifferenceDollars)}`}
           />
@@ -357,24 +611,24 @@ function App() {
 
         {reconciliation.rows.length === 0 ? (
           <div className="empty-state">
-            Загрузите расчетные листки, чтобы сравнить начисление payroll с подтвержденной схемой 15 дней.
+            {copy.reconciliation.empty}
           </div>
         ) : (
           <div className="table-wrap">
             <table className="reconciliation-table">
               <thead>
                 <tr>
-                  <th>Файл</th>
-                  <th>Дата выплаты</th>
-                  <th>Конец периода</th>
-                  <th>Ставка</th>
-                  <th>Начислено payroll</th>
-                  <th>Ожидалось при 15 д/год</th>
-                  <th>Разница дней</th>
-                  <th>Разница часов</th>
-                  <th>Разница $</th>
-                  <th>Режим</th>
-                  <th>Заметка</th>
+                  <th>{copy.reconciliation.filename}</th>
+                  <th>{copy.reconciliation.paymentDate}</th>
+                  <th>{copy.reconciliation.payEndDate}</th>
+                  <th>{copy.reconciliation.hourlyRate}</th>
+                  <th>{copy.reconciliation.payrollAccrued}</th>
+                  <th>{copy.reconciliation.expected15}</th>
+                  <th>{copy.reconciliation.differenceDays}</th>
+                  <th>{copy.reconciliation.differenceHours}</th>
+                  <th>{copy.reconciliation.differenceDollars}</th>
+                  <th>{copy.reconciliation.detectedSetup}</th>
+                  <th>{copy.reconciliation.note}</th>
                 </tr>
               </thead>
               <tbody>
@@ -382,6 +636,7 @@ function App() {
                   <ReconciliationRow
                     key={row.statementId}
                     row={row}
+                    language={language}
                     isExpanded={expandedReconciliationId === row.statementId}
                     onToggle={() =>
                       setExpandedReconciliationId((current) =>
@@ -401,8 +656,8 @@ function App() {
       <section className="tab-panel table-section">
         <div className="section-heading">
           <div>
-            <h2>Расчетные листки</h2>
-            <p>Распознанные значения можно редактировать. Изменения сразу пересчитывают сводку.</p>
+            <h2>{copy.statements.title}</h2>
+            <p>{copy.statements.intro}</p>
           </div>
           <div className="section-actions">
             <button
@@ -410,33 +665,32 @@ function App() {
               onClick={reparseAllStatements}
               disabled={!statements.some((statement) => statement.rawText)}
             >
-              Перераспознать все
+              {copy.statements.reparseAll}
             </button>
             <button type="button" onClick={clearAll} disabled={statements.length === 0}>
-              Очистить
+              {copy.statements.clear}
             </button>
           </div>
         </div>
 
         {sortedStatements.length === 0 ? (
           <div className="empty-state">
-            Загрузите один или несколько расчетных PDF из ADP, чтобы распознать даты, оплату REGULAR,
-            VAC PAY, CUR VAC ACCR и YTD VAC ACCR.
+            {copy.statements.empty}
           </div>
         ) : (
           <div className="table-wrap">
             <table>
               <thead>
                 <tr>
-                  <th>Файл</th>
+                  <th>{copy.reconciliation.filename}</th>
                   {editableFields.map((field) => (
-                    <th key={field}>{displayLabel(field)}</th>
+                    <th key={field}>{displayLabel(field, language)}</th>
                   ))}
-                  <th>Почасовая ставка</th>
-                  <th>Использовано сейчас</th>
-                  <th>Использовано YTD</th>
-                  <th>Баланс payroll</th>
-                  <th>Статус / заметки</th>
+                  <th>{copy.statements.hourlyRate}</th>
+                  <th>{copy.statements.usedCurrent}</th>
+                  <th>{copy.statements.usedYtd}</th>
+                  <th>{copy.statements.payrollBalance}</th>
+                  <th>{copy.statements.statusNotes}</th>
                   <th></th>
                 </tr>
               </thead>
@@ -464,7 +718,7 @@ function App() {
                       <td>{formatNumber(derived.payrollBalanceDays)}</td>
                       <td className="notes">
                         <span className={`status ${statement.status}`}>
-                          {displayStatus(statement.status)}
+                          {displayStatus(statement.status, language)}
                         </span>
                         {statement.notes.length ? (
                           <ul>
@@ -473,9 +727,9 @@ function App() {
                             ))}
                           </ul>
                         ) : (
-                          <span>Распознано</span>
+                          <span>{copy.statements.parsed}</span>
                         )}
-                        {derived.softAccrualNote ? <p>{derived.softAccrualNote}</p> : null}
+                        {derived.softAccrualNote ? <p>{copy.softAccrualNote}</p> : null}
                       </td>
                       <td>
                         <div className="row-actions">
@@ -484,10 +738,10 @@ function App() {
                             onClick={() => reparseStatement(statement.id)}
                             disabled={!statement.rawText}
                           >
-                            Перераспознать
+                            {copy.statements.reparse}
                           </button>
                           <button type="button" onClick={() => removeStatement(statement.id)}>
-                            Удалить
+                            {copy.statements.remove}
                           </button>
                         </div>
                       </td>
@@ -504,11 +758,11 @@ function App() {
       {activeTab === "settings" ? (
         <section className="tab-panel settings-panel">
           <div>
-            <h2>Настройки</h2>
-            <p>Сохраняются в этом браузере через localStorage.</p>
+            <h2>{copy.settings.title}</h2>
+            <p>{copy.settings.intro}</p>
           </div>
           <label>
-            Дата начала работы
+            {copy.settings.employmentStartDate}
             <input
               type="date"
               value={settings.employmentStartDate}
@@ -516,7 +770,7 @@ function App() {
             />
           </label>
           <label>
-            Годовое право на отпуск, дней
+            {copy.settings.annualEntitlementDays}
             <input
               min="0"
               step="0.1"
@@ -528,7 +782,7 @@ function App() {
             />
           </label>
           <label>
-            Часов в рабочем дне
+            {copy.settings.hoursPerDay}
             <input
               min="0"
               step="0.1"
@@ -538,7 +792,7 @@ function App() {
             />
           </label>
           <label>
-            Часов за две недели
+            {copy.settings.biweeklyHours}
             <input
               min="0"
               step="0.1"
@@ -548,7 +802,7 @@ function App() {
             />
           </label>
           <label>
-            Pay periods в году
+            {copy.settings.payPeriodsPerYear}
             <input
               min="1"
               step="1"
@@ -560,7 +814,7 @@ function App() {
             />
           </label>
           <label>
-            Режим сверки
+            {copy.settings.reconciliationMode}
             <select
               value={settings.reconciliationMode}
               onChange={(event) =>
@@ -570,8 +824,8 @@ function App() {
                 )
               }
             >
-              <option value="perPayPeriod">За pay period</option>
-              <option value="calendarProrated">По календарю</option>
+              <option value="perPayPeriod">{copy.settings.perPayPeriod}</option>
+              <option value="calendarProrated">{copy.settings.calendarProrated}</option>
             </select>
           </label>
         </section>
@@ -604,10 +858,12 @@ function TabButton({
 
 function ReconciliationRow({
   row,
+  language,
   isExpanded,
   onToggle,
 }: {
   row: StatementReconciliation;
+  language: Language;
   isExpanded: boolean;
   onToggle: () => void;
 }) {
@@ -643,15 +899,15 @@ function ReconciliationRow({
         <td>{formatCurrency(row.accrualDifferenceDollars)}</td>
         <td>
           <span className={`status ${setupStatusClass(row.detectedSetup)}`}>
-            {displayDetectedSetup(row.detectedSetup)}
+            {displayDetectedSetup(row.detectedSetup, language)}
           </span>
         </td>
-        <td>{row.note}</td>
+        <td>{displaySetupNote(row.detectedSetup, language)}</td>
       </tr>
       {isExpanded ? (
         <tr>
           <td colSpan={11} className="reconciliation-detail">
-            {buildReconciliationExplanation(row)}
+            {buildReconciliationExplanation(row, language)}
           </td>
         </tr>
       ) : null}
@@ -691,36 +947,20 @@ async function parsePdfFile(file: File): Promise<PayrollStatement> {
   return parsePayrollText(file.name, pageTexts.join("\n"));
 }
 
-function displayLabel(field: keyof PayrollFields): string {
-  const labels: Record<keyof PayrollFields, string> = {
-    paymentDate: "Дата выплаты",
-    payEndDate: "Дата окончания периода",
-    regularCurrentHours: "Часы REGULAR",
-    regularCurrentAmount: "Сумма REGULAR",
-    vacPayCurrentAmount: "Текущий VAC PAY",
-    vacPayYtdAmount: "VAC PAY YTD",
-    curVacAccr: "CUR VAC ACCR",
-    ytdVacAccr: "YTD VAC ACCR",
-  };
-  return labels[field];
+function displayLabel(field: keyof PayrollFields, language: Language): string {
+  return translations[language].fields[field];
 }
 
-function displayStatus(status: PayrollStatement["status"]): string {
-  const labels: Record<PayrollStatement["status"], string> = {
-    ok: "Готово",
-    warning: "Проверьте",
-    error: "Ошибка",
-  };
-  return labels[status];
+function displayStatus(status: PayrollStatement["status"], language: Language): string {
+  return translations[language].statuses[status];
 }
 
-function displayDetectedSetup(setup: DetectedVacationSetup): string {
-  const labels: Record<DetectedVacationSetup, string> = {
-    matches_15_day_setup: "Совпадает с 15 днями",
-    matches_old_10_day_setup: "Похоже на старые 10 дней",
-    unknown_or_needs_review: "Нужно проверить",
-  };
-  return labels[setup];
+function displayDetectedSetup(setup: DetectedVacationSetup, language: Language): string {
+  return translations[language].setup[setup];
+}
+
+function displaySetupNote(setup: DetectedVacationSetup, language: Language): string {
+  return translations[language].setupNotes[setup];
 }
 
 function setupStatusClass(setup: DetectedVacationSetup): PayrollStatement["status"] {
@@ -748,17 +988,16 @@ function formatCurrency(value: number | null): string {
   return `$${formatted}`;
 }
 
-function buildReconciliationExplanation(row: StatementReconciliation): string {
+function buildReconciliationExplanation(row: StatementReconciliation, language: Language): string {
   const payroll = formatNumber(row.payrollAccruedDaysCurrent);
   const expected = formatNumber(row.expectedAccruedDaysCurrent);
   const days = formatSignedNumber(row.accrualDifferenceDays);
   const hours = formatSignedNumber(row.accrualDifferenceHours);
-  const setup =
-    row.detectedSetup === "matches_old_10_day_setup"
-      ? "Этот листок ближе к прежней схеме с 10 днями."
-      : row.detectedSetup === "matches_15_day_setup"
-        ? "Этот листок совпадает с подтвержденной схемой на 15 дней."
-        : "Этот листок стоит проверить: он не близок ни к 15-дневной, ни к старой 10-дневной схеме.";
+  const setup = displaySetupNote(row.detectedSetup, language);
+
+  if (language === "en") {
+    return `For this pay period, payroll accrued ${payroll} vacation days. Under your confirmed 15-day/year agreement, expected accrual is about ${expected} days per biweekly period. The difference is ${days} days, or about ${hours} hours. ${setup}`;
+  }
 
   return `За этот pay period payroll начислил ${payroll} отпускных дней. По подтвержденной договоренности 15 дней/год ожидалось примерно ${expected} дней за biweekly period. Разница: ${days} дней, или около ${hours} часов. ${setup}`;
 }
@@ -779,6 +1018,11 @@ function loadStatements(): PayrollStatement[] {
   } catch {
     return [];
   }
+}
+
+function loadLanguage(): Language {
+  const stored = localStorage.getItem(languageKey);
+  return stored === "en" || stored === "ru" ? stored : "ru";
 }
 
 export default App;
